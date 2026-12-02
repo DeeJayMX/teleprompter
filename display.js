@@ -118,7 +118,7 @@ class TeleprompterDisplay {
                 break;
                 
             case 'setText':
-                this.setPrompterText(data.content);
+                this.keepRelativePosition(() => this.setPrompterText(data.content));
                 break;
                 
             case 'setSpeed':
@@ -127,7 +127,7 @@ class TeleprompterDisplay {
                 
             case 'setFontSize':
                 this.fontSize = data.value;
-                this.prompterText.style.fontSize = this.fontSize + 'px';
+                this.keepRelativePosition(() => { this.prompterText.style.fontSize = this.fontSize + 'px'; });
                 break;
                 
             case 'setSegmentLength':
@@ -325,29 +325,46 @@ class TeleprompterDisplay {
         this.stopTimer();
         
         // Reset text position to starting position (below screen)
-        this.prompterText.style.transform = 'translateY(0%)';
+        this.applyPosition();
         this.updateDisplay();
     }
     
+    // Pixels de défilement par mot, mesurés sur le texte tel qu'il est affiché (police, largeur, marges) :
+    // N mots/min défilent alors vraiment à N mots/min, quelle que soit la taille du texte ou de l'écran.
+    pixelsPerWord() {
+        const words = (this.prompterText.textContent || '').trim().split(/\s+/).filter(Boolean).length;
+        return words > 0 ? this.prompterText.scrollHeight / words : 0;
+    }
+
+    applyPosition() {
+        this.prompterText.style.transform = `translateY(${-Math.round(this.currentPosition)}px)`;
+    }
+
+    // Garde la même place dans le texte quand sa hauteur change (texte modifié, taille de police).
+    keepRelativePosition(change) {
+        const before = this.prompterText.scrollHeight;
+        change();
+        const after = this.prompterText.scrollHeight;
+        if (before > 0 && after > 0) this.currentPosition *= after / before;
+        this.applyPosition();
+    }
+
     startScrolling() {
-        const scroll = () => {
+        this.stopScrolling();
+        let last = null;
+        const scroll = (now) => {
             if (!this.isPlaying) return;
-            
-            // Calculate scroll speed based on words per minute
-            const wordsPerSecond = this.speed / 60;
-            const pixelsPerSecond = wordsPerSecond * 12; // Approximate pixels per word
-            const pixelsPerFrame = pixelsPerSecond / 60; // 60 FPS
-            
-            this.currentPosition += pixelsPerFrame;
-            
-            // Start from below screen (100%) and scroll up to show content naturally
-            // The text will scroll from bottom to top, showing all content from the beginning
-            const translateY = -(this.currentPosition / window.innerHeight) * 100;
-            this.prompterText.style.transform = `translateY(${translateY}%)`;
-            
+            // Au temps réel écoulé (et non par image) : même vitesse à 60, 120 Hz ou si une image saute.
+            if (last !== null) {
+                const dt = Math.min((now - last) / 1000, 0.1);
+                this.currentPosition += (this.speed / 60) * this.pixelsPerWord() * dt;
+                const max = this.prompterText.scrollHeight;
+                if (this.currentPosition > max) this.currentPosition = max;
+                this.applyPosition();
+            }
+            last = now;
             this.animationId = requestAnimationFrame(scroll);
         };
-        
         this.animationId = requestAnimationFrame(scroll);
     }
     

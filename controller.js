@@ -88,6 +88,18 @@ class TeleprompterController {
             this.updateDurationCalculations();
         });
         
+        // Coller / déposer du texte : toujours en texte brut. Sinon Word, Google Docs ou une page web apportent
+        // leurs polices, tailles, couleurs et fonds, que la page du prompteur affiche tels quels.
+        const insertPlain = (e, data) => {
+            if (!data) return;
+            e.preventDefault();
+            const text = data.getData('text/plain');
+            if (!text) return;
+            document.execCommand('insertHTML', false, this.plainTextToParagraphs(text));
+        };
+        this.textPreview.addEventListener('paste', (e) => insertPlain(e, e.clipboardData));
+        this.textPreview.addEventListener('drop', (e) => insertPlain(e, e.dataTransfer));
+
         // Prevent form submission on enter
         this.textPreview.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && e.ctrlKey) {
@@ -286,6 +298,19 @@ class TeleprompterController {
         this.updateDurationCalculations();
     }
     
+    // Texte brut → paragraphes : une ligne = un paragraphe, espaces insécables et espaces en trop nettoyés, HTML échappé.
+    plainTextToParagraphs(text) {
+        const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return text
+            .replace(/\r\n?/g, '\n')
+            .replace(/[\u00a0\u202f\t]/g, ' ')
+            .split('\n')
+            .map(l => l.replace(/ {2,}/g, ' ').trim())
+            .filter(l => l.length > 0)
+            .map(l => `<p>${esc(l)}</p>`)
+            .join('');
+    }
+
     sendTextUpdate() {
         const content = this.textPreview.innerHTML;
         this.sendMessage({ type: 'setText', content: content });

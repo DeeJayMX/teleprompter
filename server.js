@@ -263,7 +263,7 @@ function broadcastConnectionCount() {
 }
 
 // Start HTTP server
-server.listen(PORT, () => {
+server.listen(PORT, process.env.HOST || undefined, () => {
     console.log(`HTTP Server running at http://localhost:${PORT}`);
     console.log(`WebSocket Server running on the same port ${PORT}`);
     console.log(`Controller: http://localhost:${PORT}/controller.html`);
