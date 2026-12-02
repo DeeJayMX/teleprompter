@@ -421,6 +421,8 @@ class TeleprompterDisplay {
     updateConnectionStatus(status, text) {
         this.statusIndicator.className = `status-indicator ${status}`;
         this.statusText.textContent = text;
+        // Connecté : rien à l'écran du prompteur. Le badge ne revient que si la liaison est perdue ou en cours.
+        this.connectionStatus.style.display = status === 'connected' ? 'none' : '';
     }
     
     bindKeyboardShortcuts() {
